@@ -1,10 +1,11 @@
-"""Create and verify SMIME/X509 signed manifest files"""
+"""Create and verify SMIME/X509 signed manifest files."""
 
 import os
+import subprocess
 
 from dpres_signature.manifest import Manifest, ManifestError
 from dpres_signature.smime import smime_verify
-from dpres_signature.cms import cms_sign
+from dpres_signature.cms import cms_sign, cms_verify
 
 
 def check_filelist(manifest, files):
@@ -29,18 +30,34 @@ def check_filelist(manifest, files):
                 f'Required file {name} missing from manifest')
 
 
-def signature_verify(signature_path, ca_path='/etc/ssl/certs', filelist=None):
+def signature_verify(signature_path: str, ca_path: str = '/etc/ssl/certs',
+                     filelist: list = None) -> int:
     """
     Verify SMIME/X509 signed manifest
 
-    :param str signature_path: Path to the signature file
-    :param str ca_path: path to the CA directory
-    :param list filelist: List of file paths associated with the manifest
+    :param signature_path: Path to the signature file
+    :param ca_path: Path to the CA directory
+    :param filelist: List of file paths associated with the manifest
 
     :raises ManifestError: If the manifest is invalid
+    :raises subprocess.CalledProcessError: If verification fails
     """
-    with open(signature_path, 'rb') as infile:
-        manifest_data = smime_verify(ca_path, infile.read())
+    # Try first validating newer cms signatures,
+    # if it fails try with the older style smime signature:
+    smime = False
+    try:
+        manifest_data = cms_verify(signature_path, ca_path)
+    except subprocess.CalledProcessError as err:
+        if (
+            b'CMS Verification failure' in err.stderr
+            and b'invalid digest' in err.stderr
+           ):
+            smime = True
+        else:
+            raise err
+    if smime:
+        with open(signature_path, 'rb') as infile:
+            manifest_data = smime_verify(ca_path, infile.read())
 
     # For signature verification, the manifest_data is handled as string.
     manifest_data = manifest_data.decode("utf-8")

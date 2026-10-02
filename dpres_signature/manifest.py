@@ -1,4 +1,4 @@
-"""Write and verify manifest files"""
+"""Write and verify manifest files."""
 
 import os
 

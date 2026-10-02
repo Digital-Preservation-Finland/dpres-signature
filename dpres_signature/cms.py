@@ -1,4 +1,4 @@
-"""Write cms signatures. """
+"""Write and verify cms signatures."""
 from __future__ import annotations
 
 import os
@@ -52,3 +52,18 @@ def cms_sign(base_path: str, cert_path: str, key_path: str,
         # fails, remove the signature.sig file in this case:
         if not command_success and os.path.isfile(signature_path):
             os.remove(signature_path)
+
+
+def cms_verify(signature_path: str, ca_path: str) -> bytes:
+    """Verify manifest.
+    :param signature_path: Path to the signature file
+    :param ca_filepath: Path to the CA directory
+    :returns: Message data
+   """
+    command = ["openssl", "cms", "-verify", "-in",
+               f"{signature_path}", "-CApath",
+               f"{ca_path}"]
+
+    process = subprocess.run(command, check=True, capture_output=True)
+
+    return process.stdout

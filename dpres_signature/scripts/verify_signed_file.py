@@ -14,6 +14,7 @@ the directory or subdirectory of the signature file.
 """
 
 import argparse
+from subprocess import CalledProcessError
 import sys
 
 import dpres_signature.signature
@@ -30,12 +31,12 @@ def parse_arguments(arguments):
     parser.add_argument(
         '-s', '--signature-path',
         required=True,
-        help=("Signature files full path"))
+        help=("Signature file's full path"))
     parser.add_argument(
-        "-k", "--key-path",
+        "-c", "--cert-path",
         default="/etc/ssl/certs",
-        metavar="KEYPATH",
-        help=("Path to public key"))
+        metavar="CERTPATH",
+        help=("Path to the CA directory"))
     args = parser.parse_args(arguments[1:])
     return args
 
@@ -48,7 +49,10 @@ def main(arguments=None):
     try:
         return dpres_signature.signature.signature_verify(
             signature_path=args.signature_path,
-            ca_path=args.key_path, filelist=args.files)
+            ca_path=args.cert_path, filelist=args.files)
+    except CalledProcessError as err:
+        print(f"CalledProcessError: {err.stderr}")
+        return 117
     except Exception as err:  # pylint: disable=broad-except
         print(str(err), file=sys.stderr)
         return 117

@@ -1,4 +1,4 @@
-"""Calculate file checksums"""
+"""Calculate file checksums."""
 
 import hashlib
 

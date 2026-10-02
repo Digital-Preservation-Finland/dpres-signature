@@ -1,33 +1,33 @@
-"""Write and verify SMIME signatures"""
+"""Write and verify SMIME signatures."""
+from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
 
 from M2Crypto import BIO, SMIME, SSL, X509
 
 from dpres_signature.util import enable_insecure_sha1_crypto
 
+if TYPE_CHECKING:
+    from dpres_signature.manifest import Manifest
+
 LOGGER = logging.getLogger('dpres_signature.smime')
 
 
-def smime_sign(key_path, cert_path, message, algorithm='sha1'):
+def smime_sign(key_path: str, cert_path: str | None, message: bytes | Manifest,
+               algorithm: str = 'sha1') -> bytes:
     """
     Sign message with given certificate and signing key.
     This method is deprecated and no longer used. However,
     we are still supporting the validation on these signatures,
     so this method of creating them is kept for testing purposes.
 
-    :param str key_path: Path to the key file
+    :param key_path: Path to the key file
     :param cert_path: Optional path to the certificate file
-    :type cert_path: str or None
-
     :param message: Message to sign
-    :type message: bytes or :class:`dpres_signature.manifest.Manifest`
-
     :param algorithm: The used algorithm (e.g. 'sha256')
-    :type algorithm: str
 
     :returns: Signature
-    :rtype: bytes
     """
     # Instantiate an SMIME object; set it up; sign the buffer.
     key_path = str(key_path)
@@ -62,7 +62,7 @@ def smime_sign(key_path, cert_path, message, algorithm='sha1'):
     return out.read()
 
 
-def smime_verify(ca_path, message):
+def smime_verify(ca_path: str, message: bytes) -> bytes:
     """Verify S/MIME pkcs7 signed message.
 
     You may debug certificate errors with command::
@@ -71,11 +71,10 @@ def smime_verify(ca_path, message):
             .tmp/test_verify_signature_file0/signed/signature.sig -CApath
             .tmp/test_verify_signature_file0/certs
 
-    :param str ca_path: Path to CA certificate store
-    :param bytes message: Message to verify
+    :param ca_path: Path to CA certificate store
+    :param message: Message to verify
 
     :returns: Message data on succesful verification
-    :rtype: bytes
     """
 
     # SSLContext expects Unicode on Python 3

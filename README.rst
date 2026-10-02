@@ -24,14 +24,14 @@ Usage
 -----
 Verify digital signature file with command ::
 
-    verify-signed-file -s <signture_path> [-k <public_key_directory>] [<manifest_file1 manifest_file2 ...>]
+    verify-signed-file -s <signature_path> [-c <CA_directory>] [<manifest_file1 manifest_file2 ...>]
 
 In the arguments, a list of manifest files will verify that given files are found in the manifest in the signature file.
-If public key directory is not given, path /etc/ssl/certs is used.
+If CA directory is not given, path /etc/ssl/certs is used.
 
 Create digital signature file for a list of files with command ::
 
-    sign-file -s <signature_path> -k <private_key_path> -c <cert_path> <target1 target2 ...>
+    sign-file -s <signature_path> -c <CA directory> [-k <private_key_path>] <target1 target2 ...>
 
 Installation using Python Virtualenv for development purposes
 -------------------------------------------------------------

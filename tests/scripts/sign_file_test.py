@@ -22,22 +22,24 @@ def test_parse_arguments():
 
 
 @pytest.mark.parametrize("algorithm", ("sha1", "sha256"))
-def test_main_write(write_cms_signature, algorithm):
+def test_main_write(write_signature, algorithm):
     """Test for commandline script main."""
-    signature = write_cms_signature(expiry_days=10, algorithm=algorithm)
+    signature = write_signature(sig_method="cms", expiry_days=10,
+                                algorithm=algorithm)
     signature_path = os.path.join(
         str(signature), 'data/signature.sig')
     key_path = os.path.join(
         str(signature), 'keys/mldsa_key.key')
     cert_path = os.path.join(
-        str(signature), 'certs/68b140ba.0')
+        str(signature), 'certs/b2663ebb.0')
     main(['foo.py', 'dir/test.txt', f'-c={cert_path}', f'-k={key_path}',
           f'-s={signature_path}'])
 
 
-def test_illegal_path(write_smime_signature):
+def test_illegal_path(write_signature):
     """Test illegal paths, prevent script escaping from signature directory."""
-    signature_dir = write_smime_signature(expiry_days=10, algorithm="sha256")
+    signature_dir = write_signature(sig_method="cms", expiry_days=10,
+                                    algorithm="sha256")
     signature_path = os.path.join(
         str(signature_dir), 'data/signature.sig')
     key_path = os.path.join(

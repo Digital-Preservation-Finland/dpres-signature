@@ -1,4 +1,4 @@
-"""Write X509 certificates"""
+"""Write X509 certificates."""
 
 import time
 
