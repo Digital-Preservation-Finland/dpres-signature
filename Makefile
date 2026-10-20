@@ -1,29 +1,32 @@
-ROOT=/
-PREFIX=/usr
+all: info
 
-install:
-	python version.py > "dpres_signature/version.py"
+info:
+	@echo "Usage:"
+	@grep -hE '^[a-zA-Z0-9_.-]+:.*# ' $(MAKEFILE_LIST) | \
+		sort | \
+		awk 'BEGIN {FS = ":.*# "}; {printf "  make %-20s - %s\n", $$1, $$2}'
+	@echo
 
-	# Cleanup temporary files
-	rm -f INSTALLED_FILES
+build-rpm: # Build RPM package
+	# Install required scripts
+	sudo dnf install -y gitlab-ci-pipeline
+	sudo dnf install -y dnf-plugins-core
 
-	# Use Python setuptools
-	python setup.py build ; python ./setup.py install -O1 --prefix="${PREFIX}" --root="${ROOT}" --record=INSTALLED_FILES
+	# Create archive
+	create-archive.sh
+	preprocess-spec-m4-macros.sh include/rhel9
 
-install3:
-	python3 version.py > "dpres_signature/version.py"
+	# Install build requirements
+	sudo dnf builddep -y rpmbuild/SPECS/<REPLACE-ME!>.spec
 
-	# Cleanup temporary files
-	rm -f INSTALLED_FILES
-
-	# Use Python setuptools
-	python3 setup.py build ; python3 ./setup.py install -O1 --prefix="${PREFIX}" --root="${ROOT}" --record=INSTALLED_FILES
+	# Build package
+	build-rpm.sh
 
 clean: clean-rpm
 	find . -iname '*.pyc' -type f -delete
 	find . -iname '__pycache__' -exec rm -rf '{}' \; | true
 
-clean-rpm:
+clean-rpm: # Clean RPM build artifacts
 	# Cleanup temporary files
 	rm -f INSTALLED_FILES
 	rm -rf rpmbuild
