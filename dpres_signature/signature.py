@@ -2,9 +2,9 @@
 
 import os
 
+
 from dpres_signature.manifest import Manifest, ManifestError
-from dpres_signature.smime import smime_verify
-from dpres_signature.cms import cms_sign
+from dpres_signature.smime import smime_sign, smime_verify
 
 
 def check_filelist(manifest, files):
@@ -26,7 +26,7 @@ def check_filelist(manifest, files):
     for name in files:
         if name not in manifest_files:
             raise ManifestError(
-                f'Required file {name} missing from manifest')
+                'Required file %s missing from manifest' % name)
 
 
 def signature_verify(signature_path, ca_path='/etc/ssl/certs', filelist=None):
@@ -59,25 +59,25 @@ def signature_verify(signature_path, ca_path='/etc/ssl/certs', filelist=None):
     return 0
 
 
-def create_signature(base_path: str, cert_path: str, include_patterns: list,
-                     key_path: str = None, algorithm: str = 'sha256') -> None:
+def create_signature(base_path, key_path, include_patterns,
+                     cert_path=None, algorithm='sha1'):
     """Create SMIME/X509 signed manifest
 
-    :param base_path: Base path of files
-    :param cert_path: Path to the certificate file
-    :param include_patterns: List of files to sign
-    :param key_path: Path to the key file,
-        if separate from the certificate file
-    :param algorithm: The used algorithm (e.g. 'sha256')
+    :param str base_path: Base path of files
+    :param str key_path: Path to the key file
+    :param list include_patterns: List of files to sign
+    :param str cert_path: Path to the certificate file
+    :param str algorithm: The used algorithm (e.g. 'sha256')
+
+    :returns: Created signature
+    :rtype: bytes
     """
 
     manifest = Manifest(base_path)
 
     for pattern in include_patterns:
         if pattern[0] == '/' or pattern.find("..") != -1:
-            raise ManifestError(f"Path {pattern} is illegal")
+            raise ManifestError("Path %s is illegal" % pattern)
         manifest.add_file(pattern, algorithm)
 
-    if not key_path:
-        key_path = cert_path
-    cms_sign(base_path, cert_path, key_path, manifest, algorithm)
+    return smime_sign(key_path, cert_path, manifest, algorithm)

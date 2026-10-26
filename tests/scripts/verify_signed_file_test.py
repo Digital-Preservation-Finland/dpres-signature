@@ -6,6 +6,7 @@ import pytest
 from pytest import raises
 
 from dpres_signature.scripts.verify_signed_file import main, parse_arguments
+from tests.conftest import write_signature
 
 
 def test_parse_arguments():
@@ -28,13 +29,13 @@ def test_parse_arguments():
 
 
 @pytest.mark.parametrize("algorithm", ("sha1", "sha256"))
-def test_main_verify(write_smime_signature, algorithm):
+def test_main_verify(tmpdir, algorithm):
     """Test for commandline script main."""
-    signature = write_smime_signature(expiry_days=10, algorithm=algorithm)
+    signature = write_signature(tmpdir, 10, algorithm)
     signature_path = os.path.join(
         str(signature), 'data/signature.sig')
     cert_path = os.path.join(str(signature), 'certs')
-    main(['foo.py', f'-k={cert_path}', f'-s={signature_path}'])
+    main(['foo.py', '-k=%s' % cert_path, '-s=%s' % signature_path])
 
 
 def test_none_argument():
@@ -45,4 +46,4 @@ def test_none_argument():
 
 def test_no_signature():
     """Test when non-existing signature file given."""
-    main(['foo.py', '-s=does/not/exists'])
+    main(['foo.py', '-s=%s' % 'does/not/exists'])

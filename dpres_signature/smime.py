@@ -4,17 +4,29 @@ import logging
 
 from M2Crypto import BIO, SMIME, SSL, X509
 
-from dpres_signature.util import enable_insecure_sha1_crypto
+from dpres_signature.util import (enable_insecure_sha1_crypto, ensure_text)
 
 LOGGER = logging.getLogger('dpres_signature.smime')
 
 
+def _to_str_path(path):
+    """
+    Convert string to version-specific 'str'.
+    Path strings accepted by M2Crypto classes only accept byte strings
+    on Python 2 and Unicode strings on Python 3.
+
+    :param path: String to convert
+    :type path: str or bytes
+
+    :return: Byte string on Python 2, Unicode string on Python 3
+    :rtype: str
+    """
+    return ensure_text(path)
+
+
 def smime_sign(key_path, cert_path, message, algorithm='sha1'):
     """
-    Sign message with given certificate and signing key.
-    This method is deprecated and no longer used. However,
-    we are still supporting the validation on these signatures,
-    so this method of creating them is kept for testing purposes.
+    Sign message with given certificate and signing key
 
     :param str key_path: Path to the key file
     :param cert_path: Optional path to the certificate file
@@ -30,10 +42,10 @@ def smime_sign(key_path, cert_path, message, algorithm='sha1'):
     :rtype: bytes
     """
     # Instantiate an SMIME object; set it up; sign the buffer.
-    key_path = str(key_path)
+    key_path = _to_str_path(key_path)
 
     if cert_path:
-        cert_path = str(cert_path)
+        cert_path = _to_str_path(cert_path)
 
     # 'message' can be a byte string or a Manifest instance
     message = bytes(message)
@@ -59,6 +71,7 @@ def smime_sign(key_path, cert_path, message, algorithm='sha1'):
     with enable_insecure_sha1_crypto():
         # write message & signature to output buffer
         smime.write(out, pkcs7, message_buf)
+
     return out.read()
 
 
@@ -78,8 +91,8 @@ def smime_verify(ca_path, message):
     :rtype: bytes
     """
 
-    # SSLContext expects Unicode on Python 3
-    ca_path = str(ca_path)
+    # SSLContext expects a byte string on Python 2 and Unicode on Python 3
+    ca_path = _to_str_path(ca_path)
 
     buf = BIO.MemoryBuffer(message)
     pkcs7, data = SMIME.smime_load_pkcs7_bio(buf)

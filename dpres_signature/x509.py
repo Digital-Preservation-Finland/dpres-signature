@@ -7,7 +7,7 @@ from M2Crypto import X509, ASN1, EVP, RSA
 from dpres_signature.util import enable_insecure_sha1_crypto
 
 
-def write_new_x509_certificate(
+def write_new_certificate(
         public_key_path, cert_path, subject, expiry_days=3560, algorithm='sha1'
 ):
     """Create X509 certificate and private key

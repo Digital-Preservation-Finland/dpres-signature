@@ -1,4 +1,4 @@
-"""This is a test module for signature files verification."""
+"""This is a test module for SMIME signature files verification."""
 
 import os
 
@@ -8,6 +8,7 @@ from M2Crypto import SMIME
 from dpres_signature.manifest import ManifestError
 from dpres_signature.signature import signature_verify
 from dpres_signature.smime import smime_sign
+from tests.conftest import write_signature
 
 TEST_FILE_SHA1_DIGEST = "70abb39c88f7c99c353ee79000cb4e1301e4206f"
 TEST_FILE_SHA256_DIGEST = (
@@ -27,15 +28,15 @@ def run_verify(signature_fx):
 
 
 @pytest.mark.parametrize("algorithm", ("sha1", "sha256"))
-def test_signature(write_cms_signature, algorithm):
+def test_signature(tmpdir, algorithm):
     """Test signature contents."""
-    signature = write_cms_signature(expiry_days=10, algorithm=algorithm)
+    signature = write_signature(tmpdir, 10, algorithm)
     signature = signature.join("data/signature.sig").read_text("utf-8")
 
     assert 'MIME-Version: 1.0' in signature
     assert 'Content-Type: multipart/signed; protocol="application' in signature
     assert 'This is an S/MIME signed message' in signature
-    assert 'Content-Type: application/pkcs7-signature; name="sm' in signature
+    assert 'Content-Type: application/x-pkcs7-signature; name="sm' in signature
     assert 'Content-Transfer-Encoding: base64' in signature
     assert 'Content-Disposition: attachment; filename="smime.p7s"' in signature
 
@@ -45,92 +46,85 @@ def test_signature(write_cms_signature, algorithm):
         assert f"dir/test.txt:sha256:{TEST_FILE_SHA256_DIGEST}" in signature
 
 
-def test_keypair(write_smime_signature):
+def test_keypair(sha256_signature_fx):
     """Test new key pair creation."""
 
-    signature = write_smime_signature(expiry_days=10, algorithm="sha256")
-    key_path = signature.join('keys/rsa_keypair.key')
+    key_path = sha256_signature_fx.join('keys/rsa_keypair.key')
     key_data = key_path.read_text("utf-8")
 
     assert '-----BEGIN PRIVATE KEY-----' in key_data
     assert '-----END PRIVATE KEY-----' in key_data
 
 
-def test_certificate(write_smime_signature):
+def test_certificate(sha256_signature_fx):
     """Test new key pair creation."""
 
-    signature = write_smime_signature(expiry_days=10, algorithm="sha256")
-    certificate_path = signature.join('certs/68b140ba.0')
+    certificate_path = sha256_signature_fx.join('certs/68b140ba.0')
     certificate = certificate_path.read_text("utf-8")
 
     assert '-----BEGIN CERTIFICATE-----' in certificate
     assert '-----END CERTIFICATE-----' in certificate
 
 
-def test_verify_signature_file(write_smime_signature):
+def test_verify_signature_file(sha256_signature_fx):
     """Test good signature file"""
 
-    signature = write_smime_signature(expiry_days=10, algorithm="sha256")
-    run_verify(signature)
+    run_verify(sha256_signature_fx)
 
 
-def test_missing_ca(write_smime_signature):
+def test_missing_ca(sha256_signature_fx):
     """Test missing CA certificate / unknown self-signed certificate on
     signature"""
 
-    signature = write_smime_signature(expiry_days=10, algorithm="sha256")
-    os.unlink(str(signature.join('certs/68b140ba.0')))
+    os.unlink(str(sha256_signature_fx.join('certs/68b140ba.0')))
     with pytest.raises(SMIME.PKCS7_Error):
-        run_verify(signature)
+        run_verify(sha256_signature_fx)
 
 
-def test_corrupted_signature(write_smime_signature):
+def test_corrupted_signature(sha256_signature_fx):
     """Test corrupted certificate file"""
 
-    signature_dir = write_smime_signature(expiry_days=10, algorithm="sha256")
-    signature = signature_dir.join('data/signature.sig')
+    signature = sha256_signature_fx.join('data/signature.sig')
     with signature.open('r+b') as outfile:
         outfile.seek(600, 0)
         outfile.write(b'foo')
 
     with pytest.raises(SMIME.SMIME_Error):
-        run_verify(signature_dir)
+        run_verify(sha256_signature_fx)
 
 
-def test_corrupted_file(write_smime_signature):
+def test_corrupted_file(sha256_signature_fx):
     """ Test invalid certificate """
 
-    signature = write_smime_signature(expiry_days=10, algorithm="sha256")
-    signed_file = signature.join('data/dir/test.txt')
+    signed_file = sha256_signature_fx.join('data/dir/test.txt')
 
     with signed_file.open('r+b') as outfile:
         outfile.seek(600, 0)
         outfile.write(b'foo')
 
     with pytest.raises(ManifestError):
-        run_verify(signature)
+        run_verify(sha256_signature_fx)
 
 
-def test_expired_certificate(write_smime_signature, tmpdir):
+def test_expired_certificate(tmpdir):
     """Test expired certificate"""
-    write_smime_signature(expiry_days=-1)
+    write_signature(tmpdir, -1)
     with pytest.raises(SMIME.PKCS7_Error):
         run_verify(tmpdir)
 
 
-def test_missing_signature(write_smime_signature):
+def test_missing_signature(sha256_signature_fx):
     """Test for missing signature."""
-    signature_dir = write_smime_signature(expiry_days=10, algorithm="sha256")
-    signature = str(signature_dir.join('data/signature.sig'))
+    signature = str(sha256_signature_fx.join('data/signature.sig'))
     os.remove(signature)
     with pytest.raises(IOError):
-        run_verify(signature_dir)
+        run_verify(sha256_signature_fx)
 
 
 @pytest.mark.parametrize("algorithm", ("sha1", "sha256"))
-def test_header_in_manifest(write_smime_signature, algorithm):
+def test_header_in_manifest(tmpdir, algorithm):
     """Test header in manifest."""
-    sig_tmplate = write_smime_signature(expiry_days=10, algorithm=algorithm)
+    sig_tmplate = write_signature(tmpdir, 10, algorithm)
     signature = sig_tmplate.join("data/signature.sig").read_text("utf-8")
     path = str(sig_tmplate)
     signature = sig_tmplate.join('data/signature.sig')
@@ -156,9 +150,9 @@ def test_header_in_manifest(write_smime_signature, algorithm):
 
 
 @pytest.mark.parametrize("algorithm", ("sha1", "sha256"))
-def test_corrupted_manifest(write_smime_signature, algorithm):
+def test_corrupted_manifest(tmpdir, algorithm):
     """Test corrupted manifest."""
-    sig_tmplate = write_smime_signature(expiry_days=10, algorithm=algorithm)
+    sig_tmplate = write_signature(tmpdir, 10, algorithm)
     path = str(sig_tmplate)
     signature = sig_tmplate.join('data/signature.sig')
     issuer_hash = '68b140ba.0'
@@ -177,9 +171,9 @@ def test_corrupted_manifest(write_smime_signature, algorithm):
         run_verify(sig_tmplate)
 
 
-def test_missing_file_manifest(write_smime_signature):
+def test_missing_file_manifest(sha256_signature_fx):
     """Test when manifest file is missing."""
-    signature = write_smime_signature(expiry_days=10, algorithm="sha256")
+    signature = sha256_signature_fx
     signature_path = str(signature.join('data/signature.sig'))
     ca_path = os.path.join(str(signature), 'certs')
     with pytest.raises(ManifestError):

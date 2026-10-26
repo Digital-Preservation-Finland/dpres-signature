@@ -38,11 +38,12 @@ def parse_arguments(arguments):
     parser.add_argument(
         "-c", "--ca-path",
         metavar="CAPATH",
-        required=True,
+        default="/etc/ssl/certs",
         help=("Path to OpenSSL certificates"))
     parser.add_argument(
         "-k", "--key-path",
         metavar="KEYPATH",
+        required=True,
         help=("Path to private key"))
     parser.add_argument(
         "-s", "--signature-path",
@@ -59,12 +60,15 @@ def main(arguments=None):
     if arguments is None:
         arguments = sys.argv
     args = parse_arguments(arguments)
-    dpres_signature.signature.create_signature(
+    signature = dpres_signature.signature.create_signature(
         base_path=os.path.dirname(args.signature_path),
         key_path=args.key_path,
         include_patterns=args.targets,
         cert_path=args.ca_path
     )
+
+    with open(args.signature_path, 'wb') as outfile:
+        outfile.write(signature)
 
     return 0
 

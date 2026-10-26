@@ -6,6 +6,7 @@ from pytest import raises
 
 from dpres_signature.manifest import ManifestError
 from dpres_signature.scripts.sign_file import main, parse_arguments
+from tests.conftest import write_signature
 
 
 def test_parse_arguments():
@@ -22,33 +23,34 @@ def test_parse_arguments():
 
 
 @pytest.mark.parametrize("algorithm", ("sha1", "sha256"))
-def test_main_write(write_cms_signature, algorithm):
+def test_main_write(tmpdir, algorithm):
     """Test for commandline script main."""
-    signature = write_cms_signature(expiry_days=10, algorithm=algorithm)
+    signature = write_signature(tmpdir, 10, algorithm)
     signature_path = os.path.join(
         str(signature), 'data/signature.sig')
     key_path = os.path.join(
-        str(signature), 'keys/mldsa_key.key')
+        str(signature), 'keys/rsa_keypair.key')
     cert_path = os.path.join(
         str(signature), 'certs/68b140ba.0')
-    main(['foo.py', 'dir/test.txt', f'-c={cert_path}', f'-k={key_path}',
-          f'-s={signature_path}'])
+    os.remove(signature_path)
+    main(['foo.py', 'dir/test.txt', '-c=%s' % cert_path, '-k=%s' % key_path,
+          '-s=%s' % signature_path])
 
 
-def test_illegal_path(write_smime_signature):
+def test_illegal_path(sha256_signature_fx):
     """Test illegal paths, prevent script escaping from signature directory."""
-    signature_dir = write_smime_signature(expiry_days=10, algorithm="sha256")
     signature_path = os.path.join(
-        str(signature_dir), 'data/signature.sig')
+        str(sha256_signature_fx), 'data/signature.sig')
     key_path = os.path.join(
-        str(signature_dir), 'keys/mldsa_key.key')
+        str(sha256_signature_fx), 'keys/rsa_keypair.key')
     cert_path = os.path.join(
-        str(signature_dir), 'certs/68b140ba.0')
+        str(sha256_signature_fx), 'certs/68b140ba.0')
+    os.remove(signature_path)
     with raises(ManifestError):
         main(
-            ['foo.py', '../test.txt', f'-c={cert_path}', f'-k={key_path}',
-             f'-s={signature_path}'])
+            ['foo.py', '../test.txt', '-c=%s' % cert_path, '-k=%s' % key_path,
+             '-s=%s' % signature_path])
     with raises(ManifestError):
         main(
-            ['foo.py', cert_path, f'-c={cert_path}', f'-k={key_path}',
-             f'-s={signature_path}'])
+            ['foo.py', cert_path, '-c=%s' % cert_path, '-k=%s' % key_path,
+             '-s=%s' % signature_path])
